@@ -10,6 +10,7 @@ MCP server that lets agents publish and receive messages via [ntfy](https://ntfy
 - Works with **public or private** ntfy servers
 - Auth via **Bearer token** or **HTTP Basic**
 - Optional **topic allowlist**
+- **YAML config file** and/or environment variables
 
 ## Install
 
@@ -25,8 +26,32 @@ Download a binary from [GitHub Releases](https://github.com/boscard/mcp-ntfy/rel
 
 ## Configuration
 
+Settings merge in this order (later wins):
+
+1. Built-in defaults (`base_url` = `https://ntfy.sh`)
+2. YAML config file (if found or passed with `--config`)
+3. Environment variables (non-empty values override the file)
+
+### Config file
+
+See [`mcp-ntfy.example.yaml`](mcp-ntfy.example.yaml). Search order when `--config` is omitted:
+
+1. `NTFY_CONFIG` (explicit path via env)
+2. `./mcp-ntfy.yaml`
+3. `./mcp-ntfy.yml`
+4. `$XDG_CONFIG_HOME/mcp-ntfy/config.yaml` (default `~/.config/mcp-ntfy/config.yaml`)
+
+```bash
+mcp-ntfy --config /path/to/mcp-ntfy.yaml
+```
+
+An explicit `--config` path that does not exist is an error. Auto-discovery may find nothing; then only defaults and env are used.
+
+### Environment variables
+
 | Variable | Required | Description |
 | --- | --- | --- |
+| `NTFY_CONFIG` | no | Path to YAML config (used when `--config` is omitted) |
 | `NTFY_BASE_URL` | no | Server base URL (default `https://ntfy.sh`) |
 | `NTFY_TOKEN` | no | Access token (`Authorization: Bearer …`) |
 | `NTFY_USERNAME` / `NTFY_PASSWORD` | no | Basic auth (do not combine with `NTFY_TOKEN`) |
@@ -37,7 +62,20 @@ Anonymous access is fine for open public topics.
 
 ## MCP client setup
 
-### Cursor / Claude Desktop (`mcp.json`)
+### Using a config file (recommended)
+
+```json
+{
+  "mcpServers": {
+    "ntfy": {
+      "command": "mcp-ntfy",
+      "args": ["--config", "/home/you/.config/mcp-ntfy/config.yaml"]
+    }
+  }
+}
+```
+
+### Using environment variables only
 
 ```json
 {

@@ -1,0 +1,25 @@
+# Example mcp-ntfy configuration file.
+# Copy to one of:
+#   ./mcp-ntfy.yaml
+#   ~/.config/mcp-ntfy/config.yaml
+# or pass an explicit path: mcp-ntfy --config /path/to/file.yaml
+#
+# Precedence: defaults → this file → environment variables (env wins when set).
+
+# ntfy server base URL (public or self-hosted)
+base_url: https://ntfy.sh
+
+# Prefer a token for private servers (do not also set username/password).
+# token: tk_your_access_token
+
+# Or use HTTP Basic auth instead of token:
+# username: phil
+# password: secret
+
+# Used when a tool call omits the topic argument
+default_topic: alerts
+
+# Optional allowlist — if present, all other topics are rejected
+allowed_topics:
+  - alerts
+  - deploys
