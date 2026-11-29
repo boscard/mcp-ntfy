@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Trust gate
+    runs-on: ubuntu-latest
+    outputs:
+      allowed: ${{ steps.check.outputs.allowed }}
+      is_fork: ${{ steps.check.outputs.is_fork }}
+    steps:
+      - name: Decide whether CI may run
+        id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          allowed=false
+          is_fork=false
+
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            allowed=true
+          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ "$HEAD_REPO" != "$BASE_REPO" ]]; then
+              is_fork=true
+            fi
+            if [[ "$is_fork" == "false" ]]; then
+              allowed=true
+            elif [[ ",${LABELS}," == *",ok-to-test,"* ]]; then
+              allowed=true
+            else
+              echo "::notice::Fork PR without ok-to-test label — skipping CI. A maintainer must add the ok-to-test label after reviewing the tip commit."
+            fi
+          fi
+
+          echo "allowed=${allowed}" >> "$GITHUB_OUTPUT"
+          echo "is_fork=${is_fork}" >> "$GITHUB_OUTPUT"
+          if [[ "$allowed" != "true" ]]; then
+            echo "::error::CI blocked for untrusted fork PR. A maintainer must review the tip commit and add the ok-to-test label."
+            exit 1
+          fi
+
+  test:
+    name: Test
+    needs: gate
+    if: needs.gate.outputs.allowed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        run: go build -o mcp-ntfy ./cmd/mcp-ntfy
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15.0
+
+      - name: govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+
+      - name: Consume ok-to-test label on fork PRs
+        if: needs.gate.outputs.is_fork == 'true' && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label ok-to-test || true
+          echo "Removed ok-to-test so new commits require re-approval."

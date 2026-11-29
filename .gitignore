@@ -1,0 +1,10 @@
+/bin/
+/dist/
+/mcp-ntfy
+*.exe
+*.test
+coverage.out
+.idea/
+.vscode/
+*.swp
+.DS_Store
