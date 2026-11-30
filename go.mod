@@ -1,6 +1,6 @@
 module github.com/boscard/mcp-ntfy
 
-go 1.26.1
+go 1.26.11
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.8.0

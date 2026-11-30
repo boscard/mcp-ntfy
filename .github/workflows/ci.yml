@@ -92,6 +92,8 @@ jobs:
 
       - name: govulncheck
         run: |
+          # Use the same toolchain as go.mod so stdlib findings match what we build with.
+          go version
           go install golang.org/x/vuln/cmd/govulncheck@latest
           govulncheck ./...
 
